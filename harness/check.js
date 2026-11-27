@@ -93,6 +93,15 @@ function killInstance(index) {
   const inst = instances[index];
   if (!inst || !inst.child) return;
   inst.alive = false;
+  if (process.platform === 'win32') {
+    const out = require('child_process').spawnSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8' }).stdout || '';
+    for (const line of out.split(/\r?\n/)) {
+      if (line.includes(':' + inst.port + ' ') && line.includes('LISTENING')) {
+        const pid = line.trim().split(/\s+/).pop();
+        if (pid && /^\d+$/.test(pid)) require('child_process').spawnSync('taskkill', ['/F', '/PID', pid], { stdio: 'ignore' });
+      }
+    }
+  }
   try {
     process.kill(-inst.child.pid, 'SIGKILL'); // the whole process group, no warning
   } catch (e) {
